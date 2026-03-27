@@ -1,0 +1,272 @@
+aituliktop
+7J4lG1834kTr
+
+
+
+Base URL
+
+
+  https://ai.tulik.top/backend/api
+
+  Формат:
+
+  - Content-Type: application/json для JSON-запросов
+  - Authorization: Bearer <token> для админских методов
+  - для загрузки файла использовать multipart/form-data
+
+  1. Логин
+
+  POST /auth/login
+
+  Тело:
+
+  {
+    "username": "admin",
+    "password": "admin"
+  }
+
+  Успех:
+
+  {
+    "token": "admin-static-token"
+  }
+
+  Ошибки:
+
+  - 401 если логин/пароль неверные
+  - 422 если не переданы обязательные поля
+
+  Пример fetch:
+
+  const res = await fetch(`${API}/auth/login`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      username,
+      password,
+    }),
+  });
+
+  if (!res.ok) throw new Error('Login failed');
+
+  const { token } = await res.json();
+
+  2. Получить список альбомов
+
+  GET /albums
+
+  Авторизация не нужна.
+
+  Ответ:
+
+  [
+    {
+      "id": 1,
+      "title": "Summer 2024",
+      "slug": "summer-2024"
+    }
+  ]
+
+  Пример:
+
+  const res = await fetch(`${API}/albums`);
+  const albums = await res.json();
+
+  3. Создать альбом
+
+  POST /albums
+
+  Требует Bearer token.
+
+  Заголовки:
+
+  Authorization: Bearer <token>
+  Content-Type: application/json
+
+  Тело:
+
+  {
+    "title": "Summer 2024",
+    "slug": "summer-2024"
+  }
+
+  Ответ:
+
+  {
+    "id": 1,
+    "title": "Summer 2024",
+    "slug": "summer-2024"
+  }
+
+  Пример:
+
+  const res = await fetch(`${API}/albums`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({
+      title: 'Summer 2024',
+      slug: 'summer-2024',
+    }),
+  });
+
+  4. Получить список медиа
+
+  GET /media
+
+  Параметры:
+
+  - album_id опционально
+
+  Примеры:
+
+  - /media
+  - /media?album_id=1
+
+  Ответ:
+
+  [
+    {
+      "id": 123,
+      "title": "Sunset.jpg",
+      "url": "https://ai.tulik.top/backend/web/uploads/sunset.jpg",
+      "type": "image",
+      "albumId": 1,
+      "aspectRatio": "16:9",
+      "createdAt": "2024-03-27T10:00:00Z"
+    }
+  ]
+
+  Пример:
+
+  const qs = albumId ? `?album_id=${albumId}` : '';
+  const res = await fetch(`${API}/media${qs}`);
+  const media = await res.json();
+
+  5. Загрузка файла
+
+  POST /media/upload
+
+  Требует Bearer token.
+
+  Формат: multipart/form-data
+
+  Поля формы:
+
+  - file обязательное
+  - album_id опционально
+  - title опционально
+  - aspect_ratio опционально
+
+  Ответ:
+
+  {
+    "id": 123,
+    "title": "Sunset.jpg",
+    "url": "https://ai.tulik.top/backend/web/uploads/sunset.jpg",
+    "type": "image",
+    "albumId": 1,
+    "aspectRatio": "16:9",
+    "createdAt": "2024-03-27T10:00:00Z"
+  }
+
+  Пример:
+
+  const formData = new FormData();
+  formData.append('file', file);
+  if (albumId) formData.append('album_id', String(albumId));
+  if (title) formData.append('title', title);
+
+  const res = await fetch(`${API}/media/upload`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+    body: formData,
+  });
+
+  if (!res.ok) throw new Error('Upload failed');
+
+  const item = await res.json();
+
+  Важно:
+
+  - Content-Type вручную не ставить, браузер сам добавит boundary
+  - type определяется сервером автоматически (image или video)
+
+  6. Удаление файла
+
+  DELETE /media/{id}
+
+  Требует Bearer token.
+
+  Пример:
+
+  - DELETE /media/123
+
+  Ожидаемый ответ:
+
+  - 204 No Content
+
+  Пример:
+
+  const res = await fetch(`${API}/media/${id}`, {
+    method: 'DELETE',
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
+
+  if (!res.ok && res.status !== 204) {
+    throw new Error('Delete failed');
+  }
+
+  7. Что хранить на фронте
+
+  После логина хранить:
+
+  - token
+
+  Использовать его только для:
+
+  - POST /albums
+  - POST /media/upload
+  - DELETE /media/{id}
+
+  Публичные:
+
+  - GET /albums
+  - GET /media
+
+  8. Полезная обертка для фронта
+
+  const API = 'https://ai.tulik.top/backend/api';
+
+  async function api(path, options = {}) {
+    const token = localStorage.getItem('token');
+
+    const headers = new Headers(options.headers || {});
+    if (token) headers.set('Authorization', `Bearer ${token}`);
+
+    const res = await fetch(`${API}${path}`, {
+      ...options,
+      headers,
+    });
+
+    if (res.status === 204) return null;
+
+    const contentType = res.headers.get('content-type') || '';
+    const data = contentType.includes('application/json')
+      ? await res.json()
+      : await res.text();
+
+    if (!res.ok) {
+      throw new Error(typeof data === 'string' ? data : JSON.stringify(data));
+    }
+
+    return data;
+  }

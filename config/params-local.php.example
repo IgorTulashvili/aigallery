@@ -1,0 +1,11 @@
+<?php
+
+return [
+    'adminUser' => [
+        'id' => '100',
+        'username' => 'change-me',
+        'password' => 'change-me',
+        'authKey' => 'change-me',
+        'accessToken' => 'change-me',
+    ],
+];
